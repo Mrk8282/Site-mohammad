@@ -1,0 +1,12 @@
+wp-config.php
+.env
+.env.*
+*.sql
+*.wpress
+*.rar
+*.zip
+*.log
+/wp-content/cache/
+/wp-content/upgrade/
+/wp-content/uploads/backup*/
+.DS_Store
