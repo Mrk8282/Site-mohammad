@@ -110,12 +110,13 @@ def serve(work, test):
             "CREATE USER 'mrk_app'@'127.0.0.1' IDENTIFIED BY '" + db_secret + "';\n"
             "GRANT ALL ON mrk_site.* TO 'mrk_app'@'127.0.0.1';\n"
         )
-        numbers = set()
+        http_port = int(os.getenv("MRK_HTTP_PORT", "0")) or port()
+        numbers = {http_port}
         while len(numbers) < 3:
             numbers.add(port())
         config.write_text(json.dumps(sorted(numbers)))
     mysql, smtp, http = json.loads(config.read_text())
-    url = f"http://127.0.0.1:{http}"
+    url = os.getenv("MRK_PUBLIC_URL", f"http://127.0.0.1:{http}").rstrip("/")
     command = [
         "mariadbd",
         "--no-defaults",
@@ -183,7 +184,7 @@ def serve(work, test):
                 "-d",
                 "memory_limit=512M",
                 "-S",
-                f"127.0.0.1:{http}",
+                f"{os.getenv('MRK_BIND', '127.0.0.1')}:{http}",
                 "-t",
                 str(site / "wordpress"),
                 str(ROOT / "deploy/router.php"),
