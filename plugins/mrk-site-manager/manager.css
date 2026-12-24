@@ -1,0 +1,34 @@
+.mrk-desk{max-width:1450px;text-align:right;font-family:Tahoma,Arial,sans-serif}
+.mrk-desk h1,.mrk-desk h2{color:#4b1225;font-weight:700}
+.mrk-desk h2{margin-top:0;font-size:17px}
+.mrk-desk p{line-height:1.9;overflow-wrap:anywhere}
+.mrk-tabs,.mrk-search{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.mrk-tabs{background:#260912;border-radius:12px;padding:14px}
+.mrk-tabs a{color:#f7e3c9;border:1px solid #825466;text-decoration:none;padding:10px 14px;border-radius:8px}
+.mrk-tabs a:hover,.mrk-tabs a:focus{background:#973458;color:white}
+.mrk-tabs b{margin-right:5px;color:white;font-size:17px}
+.mrk-paper{border:1px solid #e1d6d9;background:#fff;border-radius:12px;padding:20px;margin-bottom:16px;min-width:0}
+.mrk-scroll{overflow:auto}
+.mrk-desk table{min-width:900px}
+.mrk-desk th,.mrk-desk td{vertical-align:middle;text-align:right;line-height:1.85}
+.mrk-desk td[dir=ltr]{white-space:nowrap}
+.mrk-desk td bdi{overflow-wrap:anywhere}
+.mrk-desk .button{border-color:#87354e;color:#70203a}
+.mrk-desk .button-primary{background:#70203a;color:white;padding:5px 15px}
+.mrk-line{display:inline-block;margin:4px 3px}
+.mrk-state{border-radius:25px;padding:5px 9px;background:#ededed;color:#343434}
+.mrk-state.paused{background:#ffdfdf;color:#8f1212}
+.mrk-state.live{background:#d5f8e6;color:#10593b}
+.mrk-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.mrk-paper label,.mrk-paper label>*{display:block;width:100%;margin:7px 0 16px}
+.mrk-paper label>*{max-width:100%;padding:7px}
+.mrk-paper article{padding:10px 0;border-top:1px solid #eee;overflow-wrap:anywhere}
+.mrk-paging a,.mrk-paging span{display:inline-block;padding:7px}
+@media(max-width:850px){.mrk-columns{grid-template-columns:1fr}.mrk-paper{padding:12px}}
+/* Long Elementor onboarding notices get moved below our heading by core. */
+@media(max-width:600px){
+    #wpbody-content .notice{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;overflow-x:auto}
+    #wpbody-content .notice .e-notice__content{min-width:0;max-width:100%}
+    #wpbody-content .notice .button{height:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.75}
+    .mrk-search input[type=search]{max-width:100%;min-width:0}
+}

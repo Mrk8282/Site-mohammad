@@ -1,39 +1,34 @@
-# Site Mohammad — technical review
+# بررسی نسخهٔ قابل اجرا
 
-## Confirmed from the supplied source package
-- WordPress source package includes Hello Elementor, Elementor, WP Mail SMTP, Limit Login Attempts Reloaded, and a custom must-use plugin draft.
-- Custom MU plugin passes PHP syntax validation under PHP 8.4.
-- The embedded frontend JavaScript passes Node.js syntax validation.
-- The original theme registers AJAX handlers for app/custom login, registration, and profile update; the MU plugin attempts to replace those handlers.
-- The backup database and wp-config.php are intentionally excluded from the source ZIP and this repository.
+## محدوده
 
-## Implemented in the source package (requires staging validation)
-- Email OTP registration: six-digit code, 10-minute expiry, maximum five verification attempts, per-IP hourly send cap; account creation happens only after successful code verification.
-- Duplicate usernames are rejected instead of auto-appending a suffix.
-- Login uses WordPress wp_signon().
-- Profile handler requires the current password and supports display name, login username, and password changes.
-- Admin dashboard lists users, recent activity markers, session revocation, suspend/activate actions, and internal broadcast messages.
-- Frontend code includes the OTP overlay, particle canvas, pointer repulsion, click ripples, social hover colors, discount note, and Swiper slide CSS transitions.
+صفحهٔ اصلی، ورود و ثبت‌نام، پورتال اعضا، تنظیمات و قالب ذخیره‌شدهٔ المنتور در این مخزن قرار دارند. سه افزونهٔ مستقل مسئول تأیید ایمیل، پروفایل و مدیریت هستند. نصب تازه از قالب رسمی Hello Elementor استفاده می‌کند. کد قدیمی ثبت‌نام و ورود که داخل قالب سفارشی بود وارد نصب تازه نمی‌شود.
 
-## Important findings / limitations
-- No live WordPress runtime was available in this session. Real registration, login, SMTP delivery, password reset, user sessions, and admin workflows have NOT been end-to-end tested.
-- Elementor page layouts and custom form definitions are stored in the WordPress database. The database is not in this repository; selectors in the frontend script must be confirmed against the restored database before deployment.
-- The current activity indicator is based on sm_last_seen updates during requests; it is not a guaranteed real-time online-presence system for idle browser tabs.
-- The admin suspension check protects the portal and login flow but needs broader enforcement on authenticated AJAX/REST and all protected user actions before production.
-- The custom slide CSS does not by itself configure the actual Elementor/Swiper carousel effect or speed; the live slider configuration must be inspected and tested on the restored site.
-- SMTP credentials and a verified sender are required. The backup administrator email was a local .local address, unsuitable for real password recovery.
-- Two-factor authentication is not yet configured for the administrator.
-- The repository currently has no production deployment configuration.
+## نتیجهٔ آزمون‌ها
 
-## Required before production
-1. Restore the database and media on an isolated staging WordPress instance.
-2. Verify actual page/form IDs and selectors; test OTP success, wrong code, expiry, resend, duplicate email, duplicate username, and parallel registration attempts.
-3. Configure WP Mail SMTP and verify delivery to Gmail and other providers.
-4. Test account login, logout, profile edits, password changes, session invalidation, suspension, admin authorization, and internal messages.
-5. Implement reliable online presence (heartbeat/polling) and enforce suspension across AJAX/REST endpoints.
-6. Configure admin 2FA, strong unique admin credentials, HTTPS, current salts, backups, least-privilege roles, and login rate limits.
-7. Inspect and configure the actual Elementor slider; test desktop/mobile and reduced-motion behavior.
-8. Run a full backup and deploy only after staging acceptance.
+هر ۱۴۱ بررسی روی دو نصب تازه، یک بار با PHP 8.4.28 و یک بار با PHP 8.2.32، موفق بود. هر دو اجرا از WordPress 7.2، MariaDB 11.8.9 و Chromium استفاده کردند. بسته‌های وابسته در [فهرست نصب](deploy/packages.json) با نسخه و هش مشخص شده‌اند. دستور `python run-local.py --test` محیط آزمایش را از ابتدا می‌سازد.
 
-## Secrets policy
-Never commit database exports, user data, password hashes, wp-config.php, SMTP credentials, API tokens, private keys, or backup archives.
+| بخش | تعداد بررسی در هر اجرا | نمونهٔ موارد بررسی‌شده |
+| --- | ---: | --- |
+| [نصب](deploy/check.php) | ۱۷ | فعال بودن قالب و افزونه‌ها، حساب مدیر، تنظیمات ایمیل، ایندکس نام کاربری، صفحات و تصاویر |
+| [حساب‌ها و مدیریت](tests/accounts.py) | ۷۹ | کد یک‌بارمصرف، دو ثبت‌نام هم‌زمان با یک نام، نقش کاربر، تنظیمات و نشست‌ها، بازیابی رمز، پیام‌ها و تعلیق |
+| [مرورگر](tests/browser.py) | ۳۶ | نمایش موبایل و دسکتاپ، ذرات و موج، اسلایدهای چرخشی، کنترل لمسی و صفحه‌کلید، ورود و ویرایش پروفایل |
+| [پنل مدیریت](tests/panel.py) | ۹ | حضور و خروج کاربران، حفظ پیش‌نویس حین به‌روزرسانی، ارسال پیام و پس‌گرفتن آن |
+| **جمع** | **۱۴۱** | **یک نصب تازه در هر نوبت** |
+
+مسیر نصب سرور نیز در محیط جداگانه بررسی شد. برنامه پیش از تغییر داده‌ها، پوشهٔ موجود و دیتابیس غیرخالی را رد کرد. تنظیمات SMTP و دیتابیس در فایل خصوصی بیرون از ریشهٔ وب قرار گرفت. در اولین ورود مدیر، راه‌انداز المنتور مسیر ورود را به صفحهٔ خودش تغییر می‌داد. پس از اصلاح نصب‌کننده، پنل مدیریت در همان ورود اول باز شد.
+
+نسخهٔ انتقال خصوصی نیز جداگانه با All-in-One WP Migration بازیابی و بررسی شد. برای حفظ حریم خصوصی، داده‌های آن نصب، گذرواژه‌ها، کدهای تأیید و گزارش‌های خام وارد مخزن نشده‌اند.
+
+## رفتار مورد انتظار
+
+- کد تأیید شش‌رقمی تا ده دقیقه اعتبار دارد. درخواست مجدد پس از یک دقیقه ممکن است و کد قبلی را عوض می‌کند. پس از پنج پاسخ اشتباه باید از ابتدا شروع کرد. کد و وضعیت تأیید به همان مرورگر وابسته‌اند.
+- تا تأیید آدرس و تکمیل فرم هیچ حساب کاربری جدیدی ساخته نمی‌شود. ورود کاربر تازه به پورتال با نقش مشترک انجام می‌شود. در تغییر نام کاربری، شناسهٔ حساب محفوظ می‌ماند.
+- تغییر اطلاعات ورود به رمز جاری نیاز دارد و نشست‌های دیگر را می‌بندد. تکرار نام کاربری حتی با تغییر حروف بزرگ و کوچک پذیرفته نمی‌شود.
+- حضور کاربر با نشست معتبر و فعالیت در پنجرهٔ پنج‌دقیقه‌ای سنجیده می‌شود. صفحهٔ باز و قابل مشاهده هر دقیقه وضعیت را گزارش می‌کند. جدول مدیریت هر ۴۵ ثانیه تازه می‌شود و هنگام ویرایش یا انتخاب گیرنده‌ها مکث می‌کند.
+- پیام عمومی برای اعضای موجود هنگام انتشار ثبت می‌شود. پیام انتخابی در صندوق گیرندگان مشخص دیده می‌شود. مدیر می‌تواند پیام را پس بگیرد.
+- رنگ دکمه‌های اجتماعی، بازهٔ نمایش ۳۲۰ تا ۱۴۴۰ پیکسل، وضعیت کاهش حرکت و عملکرد فرم بدون جاوااسکریپت در مرورگر بررسی می‌شوند.
+
+## مرزهای آزمایش
+
+گیرندهٔ محلی SMTP ایمیل واقعی تولیدشده توسط وردپرس را در همان محیط آزمایش تحویل می‌گیرد. خطای تحویل نیز آزمایش شده است. دریافت در Gmail، تنظیمات DNS، گواهی HTTPS، دسترسی از شبکه‌های مختلف و بار سرور عمومی به محیط نهایی وابسته‌اند. افزونهٔ Two-Factor فعال است و اتصال برنامهٔ احراز هویت مدیر به حساب شخصی باید در شناسنامهٔ وردپرس انجام شود. این گزارش نتیجهٔ آزمون‌های عملکردی است و تضمین امنیت کامل محسوب نمی‌شود.

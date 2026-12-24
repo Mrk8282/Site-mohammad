@@ -1,0 +1,37 @@
+{
+  "content": [
+    {
+      "id": "c2a3861",
+      "elType": "container",
+      "settings": {
+        "content_width": "full",
+        "padding": {
+          "unit": "px",
+          "top": "0",
+          "right": "0",
+          "bottom": "0",
+          "left": "0",
+          "isLinked": true
+        }
+      },
+      "elements": [
+        {
+          "id": "3751910",
+          "elType": "widget",
+          "settings": {
+            "shortcode": "[mrk_account]"
+          },
+          "elements": [],
+          "widgetType": "shortcode"
+        }
+      ],
+      "isInner": false
+    }
+  ],
+  "page_settings": {
+    "template": "elementor_canvas"
+  },
+  "version": "0.4",
+  "title": "Account",
+  "type": "page"
+}
