@@ -86,6 +86,7 @@ foreach ( array( 'AUTH_KEY', 'SECURE_AUTH_KEY', 'LOGGED_IN_KEY', 'NONCE_KEY', 'A
     $config[ $key ] = bin2hex( random_bytes( 48 ) );
 }
 $script = "<?php\n";
+$script .= "if ( isset( \$_SERVER['HTTP_X_FORWARDED_PROTO'] ) && 'https' === strtolower( \$_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) { \$_SERVER['HTTPS'] = 'on'; }\n";
 foreach ( $config as $key => $value ) {
     $script .= "define( '$key', " . var_export( $value, true ) . " );\n";
 }
