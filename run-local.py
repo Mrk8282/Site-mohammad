@@ -102,7 +102,9 @@ def serve(work, test):
                 check=True,
             )
         db_secret = secrets.token_hex(28)
-        admin_secret = secrets.token_urlsafe(24)
+        admin_secret = os.environ.get("MRK_ADMIN_PASSWORD") or secrets.token_urlsafe(24)
+        if len(admin_secret) < 12 or len(admin_secret) > 128:
+            raise SystemExit("MRK_ADMIN_PASSWORD must be 12 to 128 characters.")
         (work / "admin-password").write_text(admin_secret + "\n")
         (work / "db-password").write_text(db_secret + "\n")
         init.write_text(
