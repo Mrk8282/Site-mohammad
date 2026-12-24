@@ -1,0 +1,35 @@
+name: Site checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, mbstring, dom, fileinfo, gd, curl, openssl, zip, xml, iconv, ctype
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate Python syntax
+        run: python -m compileall -q provision.py run-local.py tests
+      - name: Validate PHP syntax
+        run: |
+          find deploy plugins -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l install-site.php
+      - name: Validate Elementor JSON
+        run: python -c "import json,pathlib; [json.loads(p.read_text()) for p in pathlib.Path('elementor').glob('*.json')]"
+      - name: Validate package manifest
+        run: python -c "import json; assert json.load(open('deploy/packages.json'))"
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
