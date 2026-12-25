@@ -1,0 +1,114 @@
+/* A translucent dark bubble, lit by the warm edge of the studio background. */
+#support-bubble {
+  position:fixed; z-index:90; bottom:max(20px,env(safe-area-inset-bottom)); right:max(22px,env(safe-area-inset-right));
+  display:grid; justify-items:center; gap:9px; color:#fce6d0; text-decoration:none; padding:6px; border-radius:44px;
+  -webkit-tap-highlight-color:transparent; user-select:none; isolation:isolate;
+}
+#support-bubble:focus-visible { outline:2px solid #ffdcad; outline-offset:3px }
+.orb-motion { position:relative; animation:bob 4.3s ease-in-out infinite }
+.water-orb {
+  display:grid;place-items:center;position:relative; width:68px; aspect-ratio:1; border-radius:50%;
+  border:1px solid #f4baad92; color:#f6ddd0;
+  background:radial-gradient(ellipse 20% 12% at 29% 14%,#fff5edac,transparent 95%),
+    radial-gradient(ellipse 30% 14% at 70% 91%,#bf577f86,transparent),
+    radial-gradient(circle at 54% 46%,#120407c9 12%,#1e060ceb 58%,#57132ac7 78%,#f8c5ac90);
+  box-shadow:inset 4px 5px 9px #eea89b3b,inset -3px -4px 5px #8f183b91,
+    inset -1px 1px 2px #ffdca963, 0 14px 28px #070002bd,0 0 26px #b400372b;
+  backdrop-filter:blur(8px);transition:scale .35s ease,filter .35s;
+}
+.water-orb::before,.water-orb::after { content:"";position:absolute;inset:5px;border:2px solid transparent;
+  border-top-color:#ffecdeab;border-radius:50%;transform:rotate(-44deg);filter:blur(.36px); }
+.water-orb::after { inset:3px;border-width:1px;border-top-color:#e8899366;transform:rotate(128deg) }
+.water-orb svg { filter:drop-shadow(0 1px 5px #e58b83a6) }
+#support-bubble:hover:not(.bursting) .water-orb {scale:1.07;filter:brightness(1.2)}
+.orb-label {font-size:12px;font-weight:600;letter-spacing:.7px;line-height:1.2;text-shadow:0 2px 6px black;background:#120407d1;border-radius:20px;padding:4px 8px}
+.orb-motion b { position:absolute;right:-4px;top:-3px;background:#a2163f;color:#fff4ea;min-width:22px;line-height:20px;font-size:12px;border:1px solid #ffceb0;border-radius:20px;text-align:center;padding:0 5px }
+@keyframes bob {0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)}}
+#support-bubble.bursting .orb-motion {animation-play-state:paused}
+.bursting .orb-label,.bursting .orb-motion b {visibility:hidden}
+#support-splash { position:fixed; inset:0; width:100vw; height:100dvh; z-index:10200; cursor:progress; touch-action:none }
+#support-splash.quiet {background:#780e20}
+#full-site-wrapper:has(+ #screen) .nxt-footer-cta {padding-bottom:110px}
+#user-mgmt-portal:has(.mgmt-card) {padding-bottom:120px}
+.mrk-mobile-note {color:#c6a9ac;font-size:12px;line-height:1.5;text-align:start;margin:-8px 0 12px}
+#console .show-number {font-size:12px;margin:6px 0 0;padding:3px 9px}
+#console .phone-result {display:block;text-align:right;font-size:13px;color:#f5dcba}
+
+/* Private member support and the management inbox share the same thread layout. */
+.support-page { min-height:100svh; padding:28px max(24px,calc((100vw - 1060px)/2)) 90px;
+  background:radial-gradient(ellipse at 75% -8%,#451120,transparent 48%),linear-gradient(165deg,#18060d,#0c0305); }
+.support-page>header,.support-page nav,.support-tools,.case-caption,.case-byline,.case-heading,.case-paging,.ticket-post header {
+  display:flex; align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between }
+.support-page>header {border-bottom:1px solid #f3c4a523;padding-bottom:24px}
+.support-page .brand-badge {margin:0;text-decoration:none}
+.support-page nav {gap:24px}
+.support-page nav a {color:#f3d9ba;text-decoration:none;font-size:14px}
+.support-page nav a:hover {text-decoration:underline}
+.support-page h1 {font-size:clamp(34px,6vw,58px);letter-spacing:-.043em;font-weight:700;line-height:1.07;margin:48px 0 38px}
+.support-page h1 span {display:block;font-size:11px;font-weight:600;color:#f4cbaa;letter-spacing:.19em;text-transform:uppercase;margin-bottom:14px}
+#tickets {color:#fbf0e5;min-width:0}
+.support-tools {margin-bottom:18px}
+.support-tools>div {display:flex;align-items:center;gap:8px}
+#tickets h2 {font-size:21px;font-weight:670;line-height:1.4;margin:0;color:#ffefe2;overflow-wrap:anywhere}
+#console #tickets h2 {font-size:19px;color:#ffdfbd}
+#tickets #ticket-count {color:#ffdbbe;font-size:13px;font-weight:500;display:inline-block;background:#491425;padding:3px 10px;border-radius:18px;vertical-align:middle}
+#tickets button {display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:40px;background:#2c0d15;color:#f2d5b9;padding:9px 14px;border:1px solid #f0c39a43;border-radius:12px;line-height:1.5;font-size:14px;cursor:pointer}
+#tickets button:disabled {opacity:.55;cursor:default}
+#tickets button:hover:enabled {background:#451427}
+#tickets button.primary {padding:12px 22px;min-height:46px;color:#2c0912;background:linear-gradient(125deg,#f6dfc6,#dfb890);font-weight:680;justify-self:start}
+#tickets button.primary:hover:enabled {background:#ffe5c7}
+#tickets :is(button,input,textarea):focus-visible,.support-page a:focus-visible {outline:2px solid #f1c59e;outline-offset:3px}
+#tickets .ticket-feedback {padding:12px 16px;border:1px solid #6fce9c63;border-radius:14px;background:#123d2e70;color:#ceffe5;font-size:14px;margin:0 0 20px}
+#tickets .ticket-feedback.bad {background:#91103145;color:#ffc1cf;border-color:#ee6783}
+.support-workspace {display:grid;grid-template-columns:minmax(235px,31%) minmax(0,1fr);align-items:start;gap:22px}
+.ticket-nav,#ticket-reader {border:1px solid #f3c4a531;border-radius:22px;background:#18070de0;min-width:0;overflow:hidden}
+#ticket-reader {padding:clamp(18px,3vw,34px);background:#240b14c2;box-shadow:0 20px 50px #10020566;scroll-margin-top:14px;outline:0}
+#console #ticket-reader {padding:20px;box-shadow:none}
+#tickets #ticket-list {max-height:62svh;overflow:auto;scrollbar-color:#703344 transparent}
+#tickets button.case-link {width:100%;display:grid;justify-items:stretch;justify-content:stretch;gap:5px;text-align:start;overflow-wrap:anywhere;padding:16px 18px;background:transparent;border:none;border-bottom:1px solid #f3c4a520;border-radius:0;color:#f7e6d8}
+#tickets button.case-link[aria-current=true] {background:#561729;border-inline-start:3px solid #f6c193}
+#tickets button.case-link:hover {background:#431220}
+#tickets .case-link:focus-visible {outline-offset:-3px}
+.case-link span:first-child {display:flex;justify-content:space-between;align-items:center}
+.case-link strong {font-size:15px;line-height:1.55;text-align:start}
+#tickets .case-link i {font-size:12px;font-style:normal;color:#ffdfc2}
+#tickets .case-link :is(bdi,small),.ticket-post time,.case-byline {font-size:12px;color:#d4aeb4}
+.case-status {display:inline-block;color:#ffc7a6;border:1px solid #e8ad813d;border-radius:20px;font-size:12px;padding:2px 10px;background:#c6552330}
+.case-status.answered {color:#a7edc4;background:#22765635;border-color:#5d907857}
+.case-status.closed {color:#cabac3;background:#83748c26;border-color:#c3a9c933}
+#tickets .empty-case {padding:24px 18px;color:#cfb3b8;text-align:center;font-size:14px;line-height:1.8;margin:0}
+.case-paging {padding:12px 8px;font-size:12px}
+#tickets .case-paging button {padding:5px 8px;font-size:12px}
+#tickets .case-help {font-size:14px;line-height:1.6;color:#ddc1bc;margin:9px 0 22px}
+#tickets #case-form {display:grid;gap:18px;min-width:0;margin-top:18px}
+#tickets .case-field {display:grid;min-width:0;color:#f8dfc4;font-size:14px;font-weight:600;gap:8px}
+#tickets #case-form :is(input,textarea) {width:100%;display:block;min-width:0;border-radius:14px;color:#fff6ee;background:#100407;border:1px solid #ecb89545;font-family:inherit;font-size:16px;font-weight:400;line-height:1.6;padding:13px 15px;resize:vertical;margin:0}
+#tickets #case-form :is(input,textarea)::placeholder {color:#aa8e93;font-size:14px}
+.case-caption {font-size:12px;color:#d1aeb5;margin-top:-10px}
+.case-byline {margin:10px 0 16px}
+.ticket-thread {overflow:auto;max-height:55svh;padding-block:6px;scrollbar-color:#703344 transparent;overscroll-behavior:contain}
+#tickets .ticket-post {width:fit-content;max-width:90%;margin-bottom:13px;background:#401425; border-radius:6px 17px 17px 17px;padding:13px 17px;overflow-wrap:anywhere}
+#tickets .ticket-post.mine {margin-inline-start:auto;background:#291722;border-radius:17px 6px 17px 17px;border:1px solid #dfb89033}
+#tickets .ticket-post strong {font-size:13px;color:#f7dabb}
+#tickets .ticket-post p {color:#f6ede6;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-size:15px;margin:7px 0 0;text-align:start}
+@media(max-width:760px){
+  .support-workspace {display:flex;flex-direction:column;align-items:stretch;gap:16px}
+  .support-page .ticket-nav:has(.empty-case){order:2}
+  .support-page {padding:21px 14px 50px}
+  .support-page>header {padding:0 0 18px}
+  .support-page h1 {margin:32px 0 24px}
+  .support-page nav {gap:14px}
+  .support-page nav a {font-size:13px}
+  #tickets .support-tools h2 {font-size:17px}
+  #tickets .support-tools button {font-size:13px;padding:9px 11px}
+  #tickets #ticket-list {max-height:34svh}
+  #tickets .case-caption {gap:5px}
+  #tickets #ticket-reader {padding:17px}
+  #support-bubble {right:10px;bottom:max(12px,env(safe-area-inset-bottom));gap:5px}
+  .water-orb {width:54px}
+  .water-orb svg {width:26px;height:26px}
+  .orb-label {font-size:11px}
+  #tickets .ticket-post {max-width:96%;padding:12px}
+  #tickets .case-heading h2 {font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){.orb-motion{animation:none}.water-orb{transition:none}}

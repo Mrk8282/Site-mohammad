@@ -16,6 +16,7 @@ export function localDB(path=':memory:') {
   const db=new DatabaseSync(path)
   db.exec('PRAGMA foreign_keys=ON;')
   db.exec(read('edge/schema.sql').toString())
+  if(!db.prepare('PRAGMA table_info(users)').all().some(col=>col.name==='mobile')) db.exec('ALTER TABLE users ADD COLUMN mobile TEXT')
   const prepare=(sql,params=[])=>{
     const statement=db.prepare(sql)
     function exec(){

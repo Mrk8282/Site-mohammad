@@ -10,5 +10,7 @@
   "plugins/mrk-portal/assets/portfolio.js",
   "media/web.png.jpg",
   "media/motion.png.jpg",
-  "media/service-3.jpg"
+  "media/service-3.jpg",
+  "web/support.js",
+  "web/support.css"
 ]

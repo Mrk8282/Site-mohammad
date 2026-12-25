@@ -6,11 +6,11 @@
   const path = location.pathname.replace(/\/$/,'') || '/'
   const root = $('#full-site-wrapper'), screen = $('#screen')
   const query = new URLSearchParams(location.search)
-  const hosted = ['/', '/index.html','/portfolio','/auth','/admin','/portal','/account'].includes(path) && !location.hostname.endsWith('.github.io') && location.protocol!=='file:'
+  const hosted = ['/', '/index.html','/portfolio','/auth','/admin','/portal','/account','/support'].includes(path) && !location.hostname.endsWith('.github.io') && location.protocol!=='file:'
   if (!hosted) return
   $$('[data-auth]').forEach(a=>a.href='/auth'+(a.dataset.auth==='signup'?'?view=signup':''))
   $$('a[href*="/contact/"]').forEach(a=>a.href=new URL(a.href).pathname)
-  if (['/admin','/auth','/account'].includes(path)) {
+  if (['/admin','/auth','/account','/support'].includes(path)) {
     root.remove()
     screen.hidden=false
     screen.innerHTML='<main class="auth-box-root"><p role="status">Opening your account…</p></main>'
@@ -47,7 +47,7 @@
   const field = (name,label,type='text',autocomplete='off',placeholder='',attrs='',value='') => {
     const secret=type==='password'
     return `<div class="form-row field-item"><label for="field-${name}">${label}</label>
-    <div class="input-wrap${secret?' has-password':''}">${icon(secret?'password':type==='email'?'email':'user')}
+    <div class="input-wrap${secret?' has-password':''}">${icon(secret?'password':type==='email'?'email':type==='tel'?'phone':'user')}
     <input id="field-${name}" name="${name}" type="${type}" autocomplete="${autocomplete}" placeholder="${esc(placeholder)}" value="${esc(value)}" ${attrs}>
     ${secret?`<button type="button" class="mrk-reveal" data-show="field-${name}" aria-label="Show ${label}" aria-pressed="false">Show</button>`:''}</div></div>`
   }
@@ -92,6 +92,8 @@
   })
   let state
 
+  const phoneField=value=>field('mobile','Mobile number (optional)','tel','tel','09… or +country code','maxlength="35" dir="ltr" inputmode="tel"',value)+
+    '<p class="mrk-mobile-note">For contact with the studio only. Visible to you and the site manager.</p>'
   function auth(mode) {
     const signup=mode==='signup'
     const heading=signup?'Create your account':'Sign in to your account'
@@ -100,7 +102,7 @@
     const content=signup?
       field('display','Full Name','text','name','Your full name','required minlength="2" maxlength="80" dir="auto"')+
       field('email','Email address','email','email','you@example.com','required maxlength="254"')+
-      usernameField('')+'<p class="mrk-hint">3–60 letters, numbers, underscores, dots or dashes. Start with a letter or number.</p>'+passFields():
+      phoneField('')+usernameField('')+'<p class="mrk-hint">3–60 letters, numbers, underscores, dots or dashes. Start with a letter or number.</p>'+passFields():
       field('login','Username or Email','text','username','Username or you@example.com','required maxlength="254" autocapitalize="none" spellcheck="false"')+
       field('password','Password','password','current-password','Your password','required maxlength="128"')+
       `<div class="mrk-login-options"><label><input type="checkbox" name="remember"> Remember me</label></div>`
@@ -160,7 +162,7 @@
           go(r.admin?'/admin':'/portal')
         } else {
           const salt=newSalt()
-          await api('signup',{display:d.display,email:d.email,username:d.username,salt,proof:await proof(d.password,salt),challenge})
+          await api('signup',{display:d.display,email:d.email,mobile:d.mobile,username:d.username,salt,proof:await proof(d.password,salt),challenge})
           go('/portal')
         }
       } catch(err){
@@ -173,7 +175,8 @@
       }
     })
   }
-  function account(u){
+  async function account(u){
+    const contact=await api('mobile',{})
     document.title='Account settings · Mohammadreza Khaki'
     const choices=['spark','code','crown','design','bolt','shield'].map(key=>`<label class="icon-option" title="${key}"><input type="radio" name="avatar" value="${key}" aria-label="${key}" ${u.avatar===key?'checked':''}><span class="icon-tile">${icon(key)}</span></label>`).join('')
     screen.innerHTML=`<main id="user-mgmt-portal"><div class="mgmt-card">
@@ -184,6 +187,7 @@
       <fieldset class="mrk-choices"><legend class="sec-label">Choose Profile Graphic</legend>
       <div class="icon-selector-wrapper"><div class="icon-selector-grid">${choices}</div></div></fieldset>
       ${field('display','Display Name','text','nickname','Your display name','required minlength="2" maxlength="80" dir="auto"',u.display)}
+      ${phoneField(contact.mobile)}
       <details class="mrk-change"><summary>${u.admin?'Change password':'Change username or password'}</summary>
         ${u.admin?'':usernameField(u.username)}
         ${field('current','Current Password','password','current-password','Your current password','maxlength="128"')}
@@ -202,7 +206,7 @@
     sync()
     submit($('#profile'),async d=>{
       checkPasswords(d)
-      const data={display:d.display,username:d.username,avatar:d.avatar}
+      const data={display:d.display,username:d.username,avatar:d.avatar,mobile:d.mobile}
       if((d.username && d.username!==u.username)||d.password) {
         if(!d.current) throw Error('Enter your current password.')
         data.current=await proof(d.current,u.salt)
@@ -242,6 +246,7 @@
       <div class="metrics" id="stats" aria-live="polite"></div>
       ${alertBox}<p class="mrk-message" role="status" id="notice" hidden></p>
       <details class="pane" id="two-step"></details>
+      <section id="tickets" class="pane"></section>
       <section class="pane"><div class="toolbar"><h2>کاربران</h2><button id="refresh" type="button">به‌روزرسانی</button></div>
         <p>کاربر آنلاین در پنج دقیقهٔ اخیر صفحه‌ای فعال و نشست معتبر داشته است. فهرست هر ۴۵ ثانیه به‌روز می‌شود. ایمیل‌ها را کاربران وارد کرده‌اند و مالکیت آن‌ها تأیید نشده است.</p>
         <div class="toolbar"><label><input id="online" type="checkbox"> فقط آنلاین‌ها</label><span id="updated"></span></div>
@@ -262,6 +267,7 @@
       </div>
     </main>`
 
+    window.StudioSupport.tickets({api,esc,time,desk:true})
     const area=$('#two-step')
     const on=state.protectedAdmin
     const codeField=`<label>کد برنامه یا کلید بازیابی<input type="text" name="factor" required dir="ltr" spellcheck="false" maxlength="32" autocomplete="one-time-code"></label>`
@@ -326,7 +332,8 @@
           <div class="member-name"><label>
           ${manager||m.suspended?'':`<input data-member="${m.id}" type="checkbox" aria-label="انتخاب ${esc(m.username)}" ${selected.has(m.id)?'checked':''}>`}
           <bdi>${esc(m.display_name)}</bdi></label><small><bdi dir="ltr">@${esc(m.username)}</bdi> ${manager?' · مدیر':''}</small>
-          <small dir="ltr">${esc(m.email)}</small></div>
+          <small dir="ltr">${esc(m.email)}</small>
+          ${m.has_mobile?'<button type="button" class="show-number" data-phone="'+m.id+'">نمایش شمارهٔ همراه</button>':''}</div>
           <div><span class="state ${m.online?'active':''}">${m.suspended?'مسدود':m.online?'آنلاین':'آفلاین'}</span><small>آخرین حضور ${time(m.last_seen)}</small><small>ورود ${time(m.last_login)}</small></div>
           <div class="commands">${manager?'':`<button data-id="${m.id}" data-manage="logout">خروج از همهٔ دستگاه‌ها</button>
             <button data-id="${m.id}" data-manage="${m.suspended?'resume':'suspend'}">${m.suspended?'رفع مسدودی':'مسدود کردن'}</button>`}</div></article>`
@@ -350,6 +357,17 @@
       selection()
     }
     $('#console').addEventListener('click',async e=>{
+      const phone=e.target.closest('button[data-phone]')
+      if(phone){
+        phone.disabled=true
+        try{
+          const {mobile}=await api('mobile',{desk:true,id:phone.dataset.phone})
+          const display=document.createElement('bdi')
+          display.dir='ltr';display.className='phone-result';display.textContent=mobile
+          phone.replaceWith(display)
+        }catch(err){showError(err);phone.disabled=false}
+        return
+      }
       const btn=e.target.closest('button[data-manage],button[data-withdraw]')
       if(!btn)return
       btn.disabled=true
@@ -395,6 +413,16 @@
       document.addEventListener('visibilitychange',pulse)
     }
     if(path==='/admin') return u.admin ? dashboard() : go('/portal')
+    if(path==='/support'){
+      document.title='Support · Mohammadreza Khaki'
+      screen.innerHTML=`<main class="support-page">
+        <header><a class="brand-badge" href="/portal"><span class="dot-indicator"></span><span class="brand-text">MOHAMMADREZA KHAKI</span></a>
+        <nav><a href="/portal">← My portal</a><a href="/account">Account settings</a> ${u.admin?'<a href="/admin">Dashboard</a>':''}</nav></header>
+        <h1><span>Studio support</span>How can we help?</h1>
+        <section id="tickets"></section></main>`
+      return window.StudioSupport.tickets({api,esc,time})
+    }
+    if(u)window.StudioSupport.bubble(state.supportUnread)
     if(path==='/account')return account(u)
     home(u)
   }

@@ -1,9 +1,12 @@
+import { support,encodePhone } from './support.mjs'
 import { token, digest, proofFormat, saltFormat, seal, passwordData, passwordValid } from './security.mjs'
 import { beginSetup,confirmSetup,verifyFactor } from './admin-factor.mjs'
 import { human } from './bot.mjs'
 
 const protections = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
+  'Cross-Origin-Resource-Policy':'same-origin', 'X-Permitted-Cross-Domain-Policies':'none',
+  'Origin-Agent-Cluster':'?1', 'X-DNS-Prefetch-Control':'off',
   'Strict-Transport-Security': 'max-age=31536000',
   'Referrer-Policy': 'no-referrer', 'X-Frame-Options':'DENY',
   'X-Content-Type-Options':'nosniff', 'Cross-Origin-Opener-Policy':'same-origin',
@@ -62,6 +65,14 @@ async function api(req,env,ctx,url) {
   const method = req.method+' '+url.pathname.slice(5)
   requireThat(post || req.method === 'GET','Method not allowed.',405)
   if (post) requireThat(req.headers.get('origin') === url.origin && ['same-origin','none',null].includes(req.headers.get('sec-fetch-site')), 'Untrusted origin.',403)
+  // Reject excess traffic before parsing a body or touching the database.
+  const ip = req.headers.get('CF-Connecting-IP') || 'local'
+  const limiter = ['POST salt','POST login','POST signup'].includes(method)?env.AUTH_RATE:env.API_RATE
+  if (limiter) {
+    const key=await seal(secret,'portfolio-rate:'+ip)
+    const result=await limiter.limit({key})
+    requireThat(result.success,'Please wait a minute before retrying.',429)
+  }
   const b = post ? await bodyOf(req) : {}
   const stmt = (sql,...args) => args.length ? db.prepare(sql).bind(...args) : db.prepare(sql)
   const one = (sql,...args) => stmt(sql,...args).first()
@@ -71,7 +82,6 @@ async function api(req,env,ctx,url) {
   const prefix = url.protocol === 'https:' ? '__Host-mrk-' : 'mrk-local-'
   const set = (name,val,age) => headers.append('Set-Cookie',prefix+name+'='+val+'; Path=/; Max-Age='+age+'; HttpOnly; SameSite=Lax'+(url.protocol==='https:'?'; Secure':''))
   const sid = await digest(cookie(req,prefix+'sid'))
-  const ip = req.headers.get('CF-Connecting-IP') || 'local'
   const batch = (...queries) => db.batch(queries)
   async function limit(...rules) {
     const queries = await Promise.all(rules.map(async ([name,value,max,period]) => {
@@ -110,7 +120,8 @@ async function api(req,env,ctx,url) {
     await touch(u)
     const inbox = u ? (await stmt('SELECT title,body,sent FROM messages JOIN recipients ON message=id WHERE member=? ORDER BY sent DESC, messages.rowid DESC LIMIT 60',u.id).all()).results : []
     const protectedAdmin=u?.role==='admin' && Boolean(await factor(u.id))
-    return json({user:publicUser(u),inbox,protectedAdmin,sitekey:env.TURNSTILE_SITEKEY||null})
+    const supportUnread=u?(await one('SELECT count(*) n FROM tickets WHERE owner=? AND unread_owner=1',u.id)).n:0
+    return json({user:publicUser(u),inbox,protectedAdmin,supportUnread,sitekey:env.TURNSTILE_SITEKEY||null})
   }
   if (method==='POST logout') {
     await run('DELETE FROM sessions WHERE token=?',sid)
@@ -158,7 +169,8 @@ async function api(req,env,ctx,url) {
     requireThat(saltFormat.test(clean(b.salt)) && proofFormat.test(clean(b.proof)))
     const verifier=await seal(secret,await passwordData(b.proof,b.salt))
     // The address is a login identifier only. Never use it to authorize recovery.
-    const created=await run('INSERT OR IGNORE INTO users(id,username,email,display_name,salt,verifier,created) VALUES(?,?,?,?,?,?,?)',id,username,email,name,b.salt,verifier,now)
+    const mobile=await encodePhone(b.mobile??'',id,secret,requireThat)
+    const created=await run('INSERT OR IGNORE INTO users(id,username,email,display_name,salt,verifier,created,mobile) VALUES(?,?,?,?,?,?,?,?)',id,username,email,name,b.salt,verifier,now,mobile)
     requireThat(changes(created),conflict,409)
     ctx.waitUntil(sweep())
     return login({id,role:'member',revision:0})
@@ -166,7 +178,12 @@ async function api(req,env,ctx,url) {
   const u = await current()
   requireThat(u,denied,401)
   if (method==='POST pulse') { await touch(u); return json() }
+  if (['POST mobile','POST tickets','POST ticket-new','POST ticket-view','POST ticket-reply','POST ticket-state'].includes(method)){
+    return support({method,b,u,secret,now,stmt,one,run,batch,limit,json,requireThat})
+  }
   if (method==='POST profile') {
+    await limit(['profile',u.id,20,60])
+    const mobile=Object.hasOwn(b,'mobile')?await encodePhone(b.mobile,u.id,secret,requireThat):u.mobile
     const username = clean(b.username)||u.username, display=clean(b.display)
     requireThat(validName(display) && avatars.includes(b.avatar),'Choose a profile graphic and a display name between 2 and 80 characters.')
     const rename = username!==u.username, change = !!b.proof
@@ -178,7 +195,7 @@ async function api(req,env,ctx,url) {
     }
     if (change) requireThat(proofFormat.test(clean(b.proof)) && saltFormat.test(clean(b.salt)))
     const verifier = change ? await seal(secret,await passwordData(b.proof,b.salt)) : u.verifier
-    const updated = await run('UPDATE OR IGNORE users SET display_name=?,avatar=?,username=?,salt=?,verifier=?,revision=revision+? WHERE id=? AND suspended=0 AND revision=? AND EXISTS(SELECT 1 FROM sessions WHERE token=? AND user_id=users.id AND revision=users.revision)',display,b.avatar,username,change?b.salt:u.salt,verifier,edit?1:0,u.id,u.revision,sid)
+    const updated = await run('UPDATE OR IGNORE users SET display_name=?,avatar=?,username=?,mobile=?,salt=?,verifier=?,revision=revision+? WHERE id=? AND suspended=0 AND revision=? AND EXISTS(SELECT 1 FROM sessions WHERE token=? AND user_id=users.id AND revision=users.revision)',display,b.avatar,username,mobile,change?b.salt:u.salt,verifier,edit?1:0,u.id,u.revision,sid)
     requireThat(changes(updated),'Username unavailable or your session changed. Refresh and retry.',409)
     if (edit) {
       await run('DELETE FROM sessions WHERE user_id=? AND revision=?',u.id,u.revision)
@@ -216,12 +233,13 @@ async function api(req,env,ctx,url) {
     const online = url.searchParams.get('online')==='1'
     const active = 'EXISTS(SELECT 1 FROM sessions s WHERE s.user_id=u.id AND s.revision=u.revision AND s.expires>? AND s.seen>? AND u.suspended=0)'
     const [members,stats,history] = await batch(
-      stmt('SELECT id,username,display_name,email,role,suspended,created,last_login,last_seen,'+active+' AS online FROM users u '+(online?'WHERE online=1 ':'')+'ORDER BY online DESC,last_seen DESC,created DESC,id LIMIT 50 OFFSET ?',now,now-300,page*50),
+      stmt('SELECT id,username,display_name,email,role,suspended,created,last_login,last_seen,mobile IS NOT NULL AS has_mobile,'+active+' AS online FROM users u '+(online?'WHERE online=1 ':'')+'ORDER BY online DESC,last_seen DESC,created DESC,id LIMIT 50 OFFSET ?',now,now-300,page*50),
       stmt('SELECT count(*) AS total,sum(suspended) AS suspended,sum('+active+') AS online FROM users u',now,now-300),
       stmt('SELECT id,title,body,sent,(SELECT count(*) FROM recipients r WHERE r.message=m.id) AS audience FROM messages m ORDER BY sent DESC,rowid DESC LIMIT 40'))
     return json({members:members.results,stats:stats.results[0],history:history.results})
   }
   if (method==='POST manage') {
+    await limit(['manage',u.id,40,60])
     requireThat(saltFormat.test(clean(b.id)) && ['suspend','resume','logout'].includes(b.action))
     const [updated] = await batch(
       stmt("UPDATE users SET suspended=CASE WHEN ?='logout' THEN suspended ELSE ? END,revision=revision+1 WHERE id=? AND role='member'",b.action,b.action==='suspend'?1:0,b.id),
@@ -230,6 +248,7 @@ async function api(req,env,ctx,url) {
     return json()
   }
   if (method==='POST send') {
+    await limit(['broadcast',u.id,10,60])
     const title=clean(b.title), message=clean(b.message), id=token(16)
     requireThat(title && title.length<=120 && message && message.length<=2000,'Enter a subject and message.')
     const selected = b.all===true ? [] : [...new Set(Array.isArray(b.ids)?b.ids:[])]
@@ -250,7 +269,7 @@ async function api(req,env,ctx,url) {
   throw new Expected(404,'Not found.')
 }
 
-const paths = new Set(['/','/auth','/admin','/account','/portal','/portfolio','/index.html'])
+const paths = new Set(['/','/auth','/admin','/account','/portal','/support','/portfolio','/index.html'])
 export default {
   async fetch(req,env,ctx) {
     try {
@@ -259,6 +278,7 @@ export default {
         url.protocol = 'https:'
         return Response.redirect(url,308)
       }
+      if(env.HOSTS)requireThat(env.HOSTS.split(',').includes(url.hostname),'Unknown site.',421)
       const path = url.pathname.replace(/\/$/,'') || '/'
       if (path.startsWith('/api/')) return await api(req,env,ctx,url)
       requireThat(['GET','HEAD'].includes(req.method),'Method not allowed.',405)
@@ -271,7 +291,7 @@ export default {
         if (env.PUBLIC_SITE && Object.hasOwn(links,path)) return Response.redirect(env.PUBLIC_SITE+path,302)
         throw new Expected(404,'Unknown contact.')
       }
-      if (['/admin','/portal','/account'].includes(path)) {
+      if (['/admin','/portal','/account','/support'].includes(path)) {
         const raw=cookie(req,url.protocol==='https:'?'__Host-mrk-sid':'mrk-local-sid')
         const user=await activeUser(env,Math.floor(Date.now()/1000),raw?await digest(raw):null)
         const dest=!user?'/auth':path==='/admin' && user.role!=='admin'?'/portal':null
@@ -279,10 +299,16 @@ export default {
       }
       const page = paths.has(path)
       if (page && url.pathname!==path) return Response.redirect(url.origin+path+url.search,302)
+      if(!page && !/^\/(web|media|plugins\/mrk-portal\/assets)\/[a-zA-Z0-9._-]+\.(?:css|js|svg|jpg)$/.test(path)) {
+        throw new Expected(404,'Not found.')
+      }
       const asset = page ? '/index.html' : path
       const result = await env.ASSETS.fetch(new Request(url.origin+asset,{method:req.method}))
       const response = new Response(result.body,result)
       for (const [k,v] of Object.entries(protections)) response.headers.set(k,v)
+      if (page && path!=='/auth') {
+        response.headers.set('Content-Security-Policy',protections['Content-Security-Policy'].replace("script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com;", "script-src 'self'; frame-src 'none';"))
+      }
       if (page) {
         response.headers.set('Cache-Control','private, no-store')
         if (path!=='/') response.headers.set('X-Robots-Tag','noindex, nofollow')

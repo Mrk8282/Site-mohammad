@@ -1,25 +1,7 @@
 // OTPAuth 9.6.0 (MIT), distributed ESM build. See otpauth-LICENSE.md.
 import {Secret,TOTP} from './otpauth.mjs'
 import {token,seal,check} from './security.mjs'
-const enc = new TextEncoder()
-const bin = s => Uint8Array.from(atob(s),x=>x.charCodeAt(0))
-const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)))
-
-async function key(secret) {
-  const root=await crypto.subtle.importKey('raw',enc.encode(secret),'HKDF',false,['deriveKey'])
-  return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:enc.encode('portfolio-admin-v1'),info:enc.encode('authenticator')},
-    root,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
-}
-async function protect(secret,scope,payload) {
-  const iv=crypto.getRandomValues(new Uint8Array(12))
-  const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(scope)},await key(secret),enc.encode(JSON.stringify(payload)))
-  return b64(iv)+'.'+b64(ciphertext)
-}
-async function open(secret,scope,value) {
-  const [iv,body]=value.split('.')
-  const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:bin(iv),additionalData:enc.encode(scope)},await key(secret),bin(body))
-  return JSON.parse(new TextDecoder().decode(decoded))
-}
+import {protect,open} from './private-data.mjs'
 function timeStep(seed,code,now) {
   if(!/^[0-9]{6}$/.test(code))return null
   const factor=new TOTP({secret:Secret.fromBase32(seed),period:30,algorithm:'SHA1',digits:6})

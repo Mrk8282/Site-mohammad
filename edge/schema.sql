@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   created INTEGER NOT NULL,
   last_login INTEGER,
   last_seen INTEGER,
+  mobile TEXT,
   CHECK ((role='admin' AND username='mohammad') OR (role='member' AND username!='mohammad' AND email IS NOT NULL))
 );
 CREATE TABLE IF NOT EXISTS sessions (
@@ -49,3 +50,26 @@ CREATE TABLE IF NOT EXISTS admin_factors (
   recovery TEXT NOT NULL,
   last_step INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id TEXT PRIMARY KEY NOT NULL,
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','answered','closed')),
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL,
+  unread_admin INTEGER NOT NULL DEFAULT 1,
+  unread_owner INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS tickets_inbox ON tickets(updated DESC);
+CREATE INDEX IF NOT EXISTS tickets_owner ON tickets(owner,updated DESC);
+CREATE INDEX IF NOT EXISTS tickets_new ON tickets(owner,unread_owner);
+CREATE INDEX IF NOT EXISTS tickets_waiting ON tickets(unread_admin,updated DESC);
+CREATE TABLE IF NOT EXISTS ticket_posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  staff INTEGER NOT NULL CHECK(staff IN (0,1)),
+  body TEXT NOT NULL,
+  sent INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ticket_thread ON ticket_posts(ticket,id DESC);
