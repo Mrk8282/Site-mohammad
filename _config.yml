@@ -1,0 +1,18 @@
+# Restrict legacy branch builds to the public front end.
+exclude:
+  - edge/
+  - deploy/
+  - elementor/
+  - tests/
+  - plugins/mrk-site-manager/
+  - plugins/mrk-email-verification/
+  - plugins/mrk-portal/views/
+  - plugins/mrk-portal/*.php
+  - "*.py"
+  - "*.md"
+  - "*.php"
+  - requirements.txt
+  - .preview/
+  - .publish/
+  - .devcontainer/
+  - .github/

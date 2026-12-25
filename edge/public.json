@@ -1,0 +1,14 @@
+[
+  "index.html",
+  "web/app.js",
+  "web/studio.css",
+  "web/mark.svg",
+  "plugins/mrk-portal/assets/account.css",
+  "plugins/mrk-portal/assets/auth.css",
+  "plugins/mrk-portal/assets/portfolio.css",
+  "plugins/mrk-portal/assets/shared.css",
+  "plugins/mrk-portal/assets/portfolio.js",
+  "media/web.png.jpg",
+  "media/motion.png.jpg",
+  "media/service-3.jpg"
+]

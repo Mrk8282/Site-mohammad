@@ -1,0 +1,80 @@
+* { box-sizing:border-box }
+html { color-scheme:dark; background:#120407; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+body { margin:0; color:#fcf9f5; line-height:1.5 }
+[hidden]{display:none!important}
+button,input,textarea { font:inherit }
+button { cursor:pointer }
+button:disabled { cursor:default; opacity:.55 }
+a { color:inherit }
+button.f-link, button.di-logout-trigger { padding:0; border:none; background:none }
+#full-site-wrapper .mrk-offer a { text-decoration:none }
+#full-site-wrapper .mrk-offer a[data-auth=signup]:hover { text-decoration:underline; text-underline-offset:4px }
+#full-site-wrapper .mrk-offer .di-username { font-size:13px }
+#full-site-wrapper .mrk-offer .di-badge-pulse { font-size:10px }
+#full-site-wrapper .mrk-offer .mrk-profile-shortcut { font-size:20px }
+#full-site-wrapper .mrk-inbox p { white-space:pre-wrap }
+#full-site-wrapper #welcome { width:min(100%,560px) }
+#full-site-wrapper .status-btn { white-space:nowrap }
+.auth-card .field-item { margin-bottom:0 }
+.auth-card .mrk-mail { margin-bottom:4px }
+.auth-card .mrk-hint { margin:0 0 4px }
+.mrk-change .mrk-hint { margin-bottom:8px }
+#console { background:radial-gradient(ellipse at top,#300c18,transparent 58rem),#100408; min-height:100svh; padding:36px max(16px,calc((100% - 1120px)/2)) 80px; font:14px/1.94 Tahoma,Arial,sans-serif; color:#f8eee5 }
+#console :is(h1,h2,p) {margin:0 0 12px}
+#console h1 { font-size:clamp(24px,4vw,36px); letter-spacing:-1px }
+#console h2 { font-size:19px; margin-bottom:6px; color:#ffdfbd }
+#console p,#console small,#updated { color:#d5bbbd; overflow-wrap:anywhere }
+#console small { display:block; font-size:12px; text-align:start }
+#console bdi {unicode-bidi:isolate;overflow-wrap:anywhere}
+#console a { text-decoration:none; color:#ffdfbd }
+#console :is(button,a,textarea,input):focus-visible { outline:2px solid #fbe0bc; outline-offset:3px }
+#console nav a:hover { text-decoration:underline }
+#console .brand-badge { margin:0 0 12px; font-family:Arial,sans-serif }
+.dash-head,.dash-head nav,.toolbar,.commands,.request {display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:space-between}
+.dash-head { margin:0 0 24px }
+.dash-head nav { gap:22px }
+.metrics,.dash-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px }
+.metrics { margin-bottom:20px }
+.metrics>div, .pane { background:#210a13eb; border:1px solid #f9d1ab30; padding:20px 24px; border-radius:21px; box-shadow:0 12px 50px #0002 }
+.metrics>div { display:flex; align-items:center; justify-content:space-between; color:#edcebd; gap:6px }
+.metrics strong {font:600 32px/1.4 system-ui; color:#fff9f3}
+.metrics div:nth-child(2) strong,.state.active {color:#81e7ba}
+.pane { margin-bottom:20px; min-width:0 }
+.dash-grid { grid-template-columns:1fr 1fr; align-items:start }
+#console button,#console .primary { display:inline-block; font:inherit; line-height:1.7; border-radius:12px; padding:8px 14px; border:1px solid #e6bf9e55; background:#3a1420; color:#ffdebe }
+#console button:hover:enabled { background:#61223a }
+#console .primary,#console .primary:hover:enabled { color:#2a0a13; background:#eccca6; font-weight:700 }
+#console button.primary {padding:12px}
+#console label {cursor:pointer}
+#console :is(input[type=text],textarea) {width:100%; display:block; margin-top:5px; background:#110409; border:1px solid #e6bf9e44; border-radius:12px; padding:10px; font-size:16px; color:#fcf8f2; resize:vertical}
+#console input[type=checkbox] { width:17px; height:17px; accent-color:#b82955; vertical-align:middle; margin-inline:0 6px }
+#compose { display:grid; gap:12px }
+#roster { margin:16px 0; max-height:72vh; overflow-y:auto }
+.member { display:grid; grid-template-columns:minmax(0,1fr) minmax(160px,.82fr) minmax(220px,1fr); align-items:center; gap:12px; padding:18px 0; border-top:1px solid #e6bf9e22 }
+.member-name { overflow-wrap:anywhere }
+#console .member-name small { text-align:right }
+.state { color:#ebcbb9; font-weight:700 }
+.state.active:before { content:''; display:inline-block; margin-left:6px; background:currentColor; width:7px; height:7px; border-radius:50%; box-shadow:0 0 10px #63e9c059 }
+.commands { justify-content:flex-start; gap:7px }
+#console [data-manage=suspend],#console [data-withdraw] {color:#ffabb8}
+#console #notice {color:#b4f1d2}
+#history,#requests { max-height:470px; overflow:auto }
+#history article,.request { border-top:1px solid #e6bf9e2b; padding:13px 0; overflow-wrap:anywhere }
+#history p,.draft-text {white-space:pre-wrap}
+.draft-text { border:1px solid #ebd6b948; padding:12px; border-radius:13px }
+@media(max-width:820px) {
+  .dash-grid,.member { grid-template-columns:minmax(0,1fr) }
+  .metrics,.dash-grid { gap:8px }
+  .metrics>div { flex-direction:column; padding:12px 2px; border-radius:14px; font-size:12px }
+  .metrics strong { font-size:24px }
+  .pane { padding:18px 14px }
+  #console { padding-top:22px }
+  #console button { font-size:13px }
+}
+@media(max-width:560px) {
+  #full-site-wrapper .mrk-offer { gap:7px }
+  #full-site-wrapper .mrk-offer .di-badge-pulse {font-size:9px}
+}
+#bot-check:empty {display:none}
+#bot-check {text-align:center;min-width:0}
+.auth-panel-form {min-width:0}

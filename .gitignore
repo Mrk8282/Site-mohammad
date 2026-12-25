@@ -38,3 +38,6 @@ __pycache__/
 *.jsonl
 admin-password
 db-password
+!edge/schema.sql
+/.preview/
+/.publish/

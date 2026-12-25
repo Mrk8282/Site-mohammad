@@ -1,19 +1,9 @@
 {
-  "name": "Site Mohammad — WordPress",
+  "name": "Mohammadreza Khaki · studio preview",
   "build": { "dockerfile": "Dockerfile" },
-  "remoteUser": "vscode",
+  "remoteUser": "node",
   "forwardPorts": [8080],
-  "portsAttributes": {
-    "8080": {
-      "label": "Site Mohammad",
-      "onAutoForward": "openBrowser"
-    }
-  },
-  "postCreateCommand": "python3 -m venv .venv && .venv/bin/python -m pip install --upgrade pip && .venv/bin/pip install -r requirements.txt",
-  "postStartCommand": "bash .devcontainer/start.sh",
-  "customizations": {
-    "vscode": {
-      "extensions": ["bmewburn.vscode-intelephense-client", "ms-python.python"]
-    }
-  }
+  "portsAttributes": {"8080": {"label": "Portfolio preview", "onAutoForward": "openBrowser"}},
+  "otherPortsAttributes": {"onAutoForward": "ignore"},
+  "postStartCommand": "bash .devcontainer/start.sh"
 }
