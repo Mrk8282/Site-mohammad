@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {pbkdf2Sync, randomBytes} from 'node:crypto'
+import {TOTP,Secret} from './otpauth.mjs'
 import worker from './worker.mjs'
 import {localDB, ASSETS} from './local.mjs'
 import {makeOwner} from './bootstrap.mjs'
@@ -51,11 +52,16 @@ async function fixture(t) {
 }
 
 test('standalone files, CSP and public route responses',async()=>{
-  for(const file of [...files,'auth','account','portal','admin','']){
+  for(const file of [...files,'auth','']){
     const r=await worker.fetch(new Request(origin+'/'+file),{ASSETS},ctx)
     assert.equal(r.status,200,file)
     assert.match(r.headers.get('content-security-policy'),/frame-ancestors 'none'/)
     assert.ok((await r.arrayBuffer()).byteLength>0)
+  }
+  for (const route of ['/account','/portal','/admin']) {
+    const guest=await worker.fetch(new Request(origin+route),{ASSETS},ctx)
+    assert.equal(guest.status,302)
+    assert.equal(guest.headers.get('Location'),origin+'/auth')
   }
   const home=await (await ASSETS.fetch(new Request(origin+'/index.html'))).text()
   assert.match(home,/Sign up for 10% off/)
@@ -145,4 +151,30 @@ test('Turnstile verification is bound to the action and current hostname',async 
   assert.equal(await human(env,url,'signup','test'),false)
   result={...result,hostname:url.hostname,success:false}
   assert.equal(await human(env,url,'signup','test'),false)
+})
+
+test('optional administrator authenticator enrollment, time check, replay guard and recovery',async t=>{
+  const {browser,pw,DB}=await fixture(t),owner=browser(),other=browser(),fresh=browser()
+  await owner.login('mohammad',pw)
+  await other.login('mohammad',pw)
+  const me=(await owner.get()).user
+  const current=frontendProof(pw,me.salt)
+  const {seed,ticket,backup}=await owner.req('factor-prepare',{current})
+  const generator=new TOTP({secret:Secret.fromBase32(seed)})
+  const factor=generator.generate({timestamp:Date.now()-30000})
+  await other.req('factor-enable',{ticket,factor},400)
+  await owner.req('factor-enable',{ticket,factor:'x'},400)
+  await owner.req('factor-enable',{ticket,factor})
+  assert.equal((await owner.get()).protectedAdmin,true)
+  assert.equal((await other.get()).user,null)
+  assert.equal((await fresh.login('mohammad',pw)).second,true)
+  await fresh.req('admin',null,401)
+  const opts={login:'mohammad',proof:current,challenge:'login-passed',factor:generator.generate()}
+  await fresh.req('login',opts)
+  assert.equal((await fresh.get()).user.admin,true)
+  await other.req('login',opts,401)
+  await other.req('login',{...opts,factor:backup})
+  assert.equal((await other.get()).protectedAdmin,false)
+  assert.equal((await fresh.get()).user,null)
+  assert.equal(DB.prepare('SELECT count(*) n FROM admin_factors').first().n,0)
 })

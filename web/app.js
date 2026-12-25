@@ -110,7 +110,7 @@
       <nav class="tab-control" aria-label="Account options"><a href="/auth" class="tab-pill ${signup?'':'active'}">Sign In</a><a href="/auth?view=signup" class="tab-pill ${signup?'active':''}">Sign Up</a></nav>
       ${alertBox}
       <form class="auth-panel-form active" method="post">${content}
-      <div id="bot-check" aria-live="polite"></div>
+      <div id="second" hidden></div><div id="bot-check" aria-live="polite"></div>
       <button class="mrk-submit" type="submit">${cta}</button></form>
       <nav class="footer-return"><a href="/">← Home</a><a href="/admin">Site management</a></nav>
     </section></main>`
@@ -147,7 +147,16 @@
       try {
         if(!signup) {
           const {salt}=await api('salt',{login:d.login})
-          const r=await api('login',{login:d.login,proof:await proof(d.password,salt),remember:!!d.remember,challenge})
+          const r=await api('login',{login:d.login,proof:await proof(d.password,salt),remember:!!d.remember,challenge,factor:d.factor?.trim().replace(/[۰-۹٠-٩]/g,v=>String(v.charCodeAt(0)&15))})
+
+          if(r.second) {
+            const box=$('#second')
+            box.hidden=false
+            box.innerHTML=field('factor','Authenticator code or recovery key','text','one-time-code','6 digits or your recovery key','required maxlength="32" spellcheck="false"')
+            $('#field-factor').focus()
+            if(widget!==undefined){challenge='';window.turnstile.reset(widget)}
+            return
+          }
           go(r.admin?'/admin':'/portal')
         } else {
           const salt=newSalt()
@@ -232,6 +241,7 @@
       </header>
       <div class="metrics" id="stats" aria-live="polite"></div>
       ${alertBox}<p class="mrk-message" role="status" id="notice" hidden></p>
+      <details class="pane" id="two-step"></details>
       <section class="pane"><div class="toolbar"><h2>کاربران</h2><button id="refresh" type="button">به‌روزرسانی</button></div>
         <p>کاربر آنلاین در پنج دقیقهٔ اخیر صفحه‌ای فعال و نشست معتبر داشته است. فهرست هر ۴۵ ثانیه به‌روز می‌شود. ایمیل‌ها را کاربران وارد کرده‌اند و مالکیت آن‌ها تأیید نشده است.</p>
         <div class="toolbar"><label><input id="online" type="checkbox"> فقط آنلاین‌ها</label><span id="updated"></span></div>
@@ -251,6 +261,41 @@
         <section class="pane"><h2>پیام‌های اخیر</h2><div id="history"></div></section>
       </div>
     </main>`
+
+    const area=$('#two-step')
+    const on=state.protectedAdmin
+    const codeField=`<label>کد برنامه یا کلید بازیابی<input type="text" name="factor" required dir="ltr" spellcheck="false" maxlength="32" autocomplete="one-time-code"></label>`
+    area.innerHTML=`<summary>ورود دومرحله‌ای مدیر <span>${on?'فعال':'غیرفعال'}</span></summary>
+      <p>${on?'برای غیرفعال‌سازی، رمز فعلی و یک کد تازه از برنامه را وارد کنید.':'با یک برنامهٔ Authenticator از ورود به پنل محافظت کنید. این تنظیم فقط برای مدیر است.'}</p>
+      <form method="post"><label>رمز فعلی مدیر<input type="password" dir="ltr" autocomplete="current-password" maxlength="128" name="current" required></label>
+      ${on?codeField:''}
+      <button type="submit" data-busy="لطفاً صبر کنید">${on?'غیرفعال‌سازی':'راه‌اندازی برنامه'}</button></form>`
+    const digits=s=>s.trim().replace(/[۰-۹٠-٩]/g,v=>String(v.charCodeAt(0)&15))
+    submit($('form',area),async d=>{
+      const current=await proof(d.current,state.user.salt)
+      if(on){
+        await api('factor-disable',{current,factor:digits(d.factor)})
+        return location.reload()
+      }
+      const setup=await api('factor-prepare',{current})
+      area.innerHTML=`<summary>راه‌اندازی ورود دومرحله‌ای مدیر</summary>
+        <p>در برنامهٔ Authenticator یک حساب با نام mohammad بسازید. گزینهٔ ورود دستی کلید و کد مبتنی بر زمان را انتخاب کنید. این کلید را وارد کنید.</p>
+        <code dir="ltr">${esc(setup.seed)}</code>
+        <p>کلید بازیابی زیر را در جای امن جداگانه نگه دارید. اگر به برنامه دسترسی نداشتید، این کلید را همراه رمز وارد کنید. با استفاده از آن، ورود دومرحله‌ای غیرفعال می‌شود.</p>
+        <code dir="ltr">${esc(setup.backup)}</code>
+        <form method="post">
+          <label><input type="checkbox" required> کلید بازیابی را ذخیره کردم</label>
+          <label>کد شش‌رقمی برنامه<input type="text" dir="ltr" name="factor" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" minlength="6"></label>
+          <button type="submit" data-busy="لطفاً صبر کنید">فعال کردن ورود دومرحله‌ای</button>
+          <a href="/admin">انصراف</a>
+        </form>`
+      const timer=setTimeout(()=>location.reload(),600000)
+      submit($('form',area),async values=>{
+        await api('factor-enable',{ticket:setup.ticket,factor:digits(values.factor)})
+        clearTimeout(timer)
+        location.reload()
+      })
+    })
     let page=0,seq=0
     const selected=new Set()
     const alert=$('#console [role="alert"]')

@@ -1,4 +1,5 @@
 import { token, digest, proofFormat, saltFormat, seal, passwordData, passwordValid } from './security.mjs'
+import { beginSetup,confirmSetup,verifyFactor } from './admin-factor.mjs'
 import { human } from './bot.mjs'
 
 const protections = {
@@ -50,6 +51,11 @@ async function bodyOf(req) {
   return body
 }
 
+async function activeUser(env,now,tokenId) {
+  if (!tokenId) return null
+  return env.DB.prepare('SELECT u.*,s.seen FROM users u JOIN sessions s ON s.user_id=u.id AND s.revision=u.revision WHERE s.token=? AND s.expires>? AND u.suspended=0 AND (u.role!=? OR s.seen>?)').bind(tokenId,now,'admin',now-30*minute).first()
+}
+
 async function api(req,env,ctx,url) {
   const now = Math.floor(Date.now()/1000), db = env.DB, secret = env.PEPPER
   const post = req.method === 'POST'
@@ -77,10 +83,8 @@ async function api(req,env,ctx,url) {
     return results.map(r=>r.results[0].uses)
   }
   const userByLogin = login => one('SELECT * FROM users WHERE username=? OR email=? LIMIT 1',login,login)
-  const current = async () => {
-    if (!cookie(req,prefix+'sid')) return null
-    return one('SELECT u.*,s.seen FROM users u JOIN sessions s ON s.user_id=u.id AND s.revision=u.revision WHERE s.token=? AND s.expires>? AND u.suspended=0 AND (u.role!=? OR s.seen>?)',sid,now,'admin',now-30*minute)
-  }
+  const current = () => activeUser(env,now,cookie(req,prefix+'sid')?sid:null)
+  const factor = id => one('SELECT * FROM admin_factors WHERE user_id=?',id)
   const publicUser = u => u && ({username:u.username,display:u.display_name,avatar:u.avatar,admin:u.role==='admin',salt:u.salt})
   const touch = async u => {
     if (u && now-u.seen >= 40) await batch(
@@ -105,7 +109,8 @@ async function api(req,env,ctx,url) {
     const u = await current()
     await touch(u)
     const inbox = u ? (await stmt('SELECT title,body,sent FROM messages JOIN recipients ON message=id WHERE member=? ORDER BY sent DESC, messages.rowid DESC LIMIT 60',u.id).all()).results : []
-    return json({user:publicUser(u),inbox,sitekey:env.TURNSTILE_SITEKEY||null})
+    const protectedAdmin=u?.role==='admin' && Boolean(await factor(u.id))
+    return json({user:publicUser(u),inbox,protectedAdmin,sitekey:env.TURNSTILE_SITEKEY||null})
   }
   if (method==='POST logout') {
     await run('DELETE FROM sessions WHERE token=?',sid)
@@ -129,6 +134,16 @@ async function api(req,env,ctx,url) {
     const ok = await passwordValid(secret,row,b.proof)
     requireThat(ok && row && !row.suspended,genericLogin,401)
     ctx.waitUntil(sweep())
+    if (row.role==='admin') {
+      const auth=await factor(row.id)
+      if (auth) {
+        const code=clean(b.factor)
+        if (!code) return json({second:true})
+        const accepted=await verifyFactor(secret,auth,code,now,run)
+        requireThat(accepted,'Invalid or already used authenticator code. Try the next code.',401)
+        if (code.length===32) await run('DELETE FROM sessions WHERE user_id=?',row.id)
+      }
+    }
     return login(row,b.remember===true)
   }
   if (method==='POST signup') {
@@ -173,6 +188,29 @@ async function api(req,env,ctx,url) {
   }
   requireThat(u.role==='admin','Administrator access required.',403)
   await touch(u)
+  if (['POST factor-prepare','POST factor-enable','POST factor-disable'].includes(method)) {
+    await limit(['factor',u.id,10,10*minute])
+    const auth=await factor(u.id)
+    if (method==='POST factor-enable') {
+      requireThat(!auth,'Two-step sign-in is already enabled.',409)
+      const pending=await confirmSetup(secret,sid,u.id,clean(b.ticket),clean(b.factor),now)
+      requireThat(pending,'The code is incorrect or setup expired.')
+      const result=await run('INSERT OR IGNORE INTO admin_factors(user_id,encrypted,recovery,last_step) SELECT id,?,?,? FROM users WHERE id=? AND revision=?',pending.encrypted,pending.recovery,pending.step,u.id,u.revision)
+      requireThat(changes(result),'Settings have changed. Refresh first.',409)
+    } else {
+      requireThat(proofFormat.test(clean(b.current)) && await passwordValid(secret,u,b.current),'Current password is incorrect.')
+      if (method==='POST factor-prepare') {
+        requireThat(!auth,'Two-step sign-in is already enabled.',409)
+        return json(await beginSetup(secret,sid,now))
+      }
+      requireThat(auth && await verifyFactor(secret,auth,clean(b.factor),now,run,true),'Use a fresh authenticator code or your recovery key.')
+    }
+    await batch(
+      stmt('UPDATE users SET revision=revision+1 WHERE id=? AND revision=?',u.id,u.revision),
+      stmt('UPDATE sessions SET revision=revision+1 WHERE user_id=? AND token=? AND revision=?',u.id,sid,u.revision),
+      stmt('DELETE FROM sessions WHERE user_id=? AND token<>?',u.id,sid))
+    return json()
+  }
   if (method==='GET admin') {
     const page = Math.max(0,Math.min(100000,parseInt(url.searchParams.get('page'),10)||0))
     const online = url.searchParams.get('online')==='1'
@@ -232,6 +270,12 @@ export default {
         if (link?.[1]) return Response.redirect(link[0]+encodeURIComponent(link[1]),302)
         if (env.PUBLIC_SITE && Object.hasOwn(links,path)) return Response.redirect(env.PUBLIC_SITE+path,302)
         throw new Expected(404,'Unknown contact.')
+      }
+      if (['/admin','/portal','/account'].includes(path)) {
+        const raw=cookie(req,url.protocol==='https:'?'__Host-mrk-sid':'mrk-local-sid')
+        const user=await activeUser(env,Math.floor(Date.now()/1000),raw?await digest(raw):null)
+        const dest=!user?'/auth':path==='/admin' && user.role!=='admin'?'/portal':null
+        if(dest) return new Response(null,{status:302,headers:{...privateHeaders,Location:url.origin+dest}})
       }
       const page = paths.has(path)
       if (page && url.pathname!==path) return Response.redirect(url.origin+path+url.search,302)

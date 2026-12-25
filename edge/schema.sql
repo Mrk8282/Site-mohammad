@@ -43,3 +43,9 @@ CREATE TABLE IF NOT EXISTS recipients (
 );
 CREATE INDEX IF NOT EXISTS inbox ON recipients(member,message);
 CREATE INDEX IF NOT EXISTS sent_time ON messages(sent);
+CREATE TABLE IF NOT EXISTS admin_factors (
+  user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  encrypted TEXT NOT NULL,
+  recovery TEXT NOT NULL,
+  last_step INTEGER NOT NULL
+);

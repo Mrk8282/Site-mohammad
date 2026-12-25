@@ -78,3 +78,11 @@ button.f-link, button.di-logout-trigger { padding:0; border:none; background:non
 #bot-check:empty {display:none}
 #bot-check {text-align:center;min-width:0}
 .auth-panel-form {min-width:0}
+
+#two-step summary {cursor:pointer;color:#ffdfbd;font-weight:600}
+#two-step summary span {display:inline-block;font-size:12px;padding:1px 10px;margin-inline-start:8px;color:#edcfbf;border:1px solid #deb99166;border-radius:20px}
+#two-step[open] summary {margin-bottom:15px}
+#two-step>p {max-width:680px}
+#two-step code {display:block;max-width:440px;padding:12px;border:1px dashed #ebd6b98a;border-radius:12px;overflow-wrap:anywhere;letter-spacing:1px;user-select:all;margin-bottom:12px;background:#110409}
+#two-step form {display:grid;max-width:440px;gap:14px}
+#two-step input[type=password] {width:100%;display:block;margin-top:5px;background:#110409;border:1px solid #e6bf9e44;border-radius:12px;padding:10px;font-size:16px;color:#fcf8f2}
