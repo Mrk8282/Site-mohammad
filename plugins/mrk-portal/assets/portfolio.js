@@ -120,123 +120,302 @@
     const canvas = root.querySelector('#nxt-canvas');
     const ctx = canvas && canvas.getContext('2d');
     if (!ctx) return;
+
+    const tau = 2 * Math.PI;
+    const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+    const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
     const particles = [], waves = [];
-    let width, height, frame, last = 0, pointer = null;
-    const tau = Math.PI * 2;
-    function resize() {
-        const rect = canvas.getBoundingClientRect();
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        width = rect.width;
-        height = rect.height;
+    let width = 0, height = 0, reach, link, fieldTime = 0, last = 0, frame;
+    let pointer, previous, tap, pixelLimit = 2, slowTime = 0;
+    const colors = ['#ffdaab', '#ff6787', '#fff1db'];
+
+    // Reuse soft glows instead of running a blur on every star in every frame.
+    function halo(color) {
+        const image = document.createElement('canvas');
+        image.width = image.height = 64;
+        const g = image.getContext('2d');
+        const light = g.createRadialGradient(32,32,0,32,32,32);
+        light.addColorStop(0, color + 'ee');
+        light.addColorStop(.21, color + '6b');
+        light.addColorStop(.52, color + '1c');
+        light.addColorStop(1, color + '00');
+        g.fillStyle = light;
+        g.fillRect(0,0,64,64);
+        return image;
+    }
+    const halos = colors.map(halo);
+
+    function fitCanvas() {
+        // Limit fill rate on very large displays, keeping physics in CSS pixels.
+        const ratio = Math.min(window.devicePixelRatio || 1, pixelLimit, Math.sqrt(3200000 / (width * height)));
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
-        ctx.setTransform(ratio,0,0,ratio,0,0);
-        particles.length = waves.length = 0;
-        const count = Math.min(112, Math.max(34,Math.floor(width*height/8300)));
-        for (let i=0; i<count; i++) {
-            const x = Math.random()*width, y = Math.random()*height;
+        ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    }
+    function resize() {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const sx = rect.width / (width || rect.width), sy = rect.height / (height || rect.height);
+        width = rect.width;
+        height = rect.height;
+        fitCanvas();
+        reach = clamp(width * .29, 100, 175);
+        const count = clamp(Math.round(34 + width * height / 8500), 52, 205);
+        link = clamp(Math.sqrt(width * height / count) * 1.48, 96, 156);
+        for (const p of particles) {
+            p.homeX *= sx;
+            p.homeY *= sy;
+        }
+        for (const wave of waves) {
+            wave.x *= sx;
+            wave.y *= sy;
+        }
+        particles.length = Math.min(particles.length, count);
+        // A jittered distribution keeps the whole screen responsive, including the corners.
+        const cols = clamp(Math.round(Math.sqrt(count * width / height)), 1, count);
+        const rows = Math.ceil(count / cols);
+        const initial = particles.length === 0;
+        while (particles.length < count) {
+            const i = particles.length, depth = Math.random(), phase = Math.random() * tau;
+            const x = initial ? (i % cols + Math.random()) / cols : Math.random();
+            const y = initial ? (Math.floor(i / cols) + Math.random()) / rows : Math.random();
             particles.push({
-                x, y, baseX:x, baseY:y, vx:0, vy:0,
-                driftX:(Math.random()-.5)*.49, driftY:(Math.random()-.5)*.49,
-                size: Math.random()*1.9+1.25, color:Math.random()>.4 ? '#ebd6b9' : '#d64565'
+                homeX: x * width, homeY: y * height, phase, depth,
+                dx: 0, dy: 0, vx: 0, vy: 0, color: i % 5 < 3 ? 0 : i % 5 === 3 ? 1 : 2
             });
         }
+        previous = null;
+        if (reduced.matches) paint(0, 0);
     }
-    function spread(time) {
-        for (let i=waves.length-1;i>=0;i--) {
-            const wave = waves[i];
-            const t = (time-wave.start)/1500;
-            if (t>=1) { waves.splice(i,1); continue; }
-            wave.r = 6 + wave.range*(1 - (1-Math.max(0,t))**1.65);
-            wave.fade = (1-t)**1.25;
-            for (let crest=0;crest<3;crest++) {
-                const radius = wave.r - 28*crest;
-                if (radius<=0) continue;
-                ctx.beginPath();
-                ctx.arc(wave.x,wave.y,radius,0,tau);
-                ctx.lineWidth = 1.6 - crest*.4;
-                ctx.strokeStyle = 'rgba(248,216,185,'+(.57*wave.fade/(crest+1))+')';
-                ctx.stroke();
+
+    function ripple(x,y) {
+        if (reduced.matches || document.hidden) return;
+        if (waves.length >= 6) waves.shift();
+        const range = clamp(.75 * Math.hypot(width, height), 490, 1380);
+        waves.push({x, y, start:performance.now(), range, duration:1.04 + range / 1550,
+            lift:clamp(width * .118, 64, 112)});
+    }
+
+    function advanceWaves(time) {
+        for (let i=waves.length-1; i>=0; i--) {
+            const w = waves[i], t = Math.max(0, (time - w.start) / (1000 * w.duration));
+            if (t >= 1) {
+                waves.splice(i,1);
+                continue;
             }
-            const glow=ctx.createRadialGradient(wave.x,wave.y,Math.max(0,wave.r-62),wave.x,wave.y,wave.r+18);
-            glow.addColorStop(0,'rgba(173,32,63,0)');
-            glow.addColorStop(.7,'rgba(239,151,154,'+.145*wave.fade+')');
-            glow.addColorStop(1,'rgba(235,214,185,0)');
-            ctx.fillStyle = glow;
-            ctx.fillRect(wave.x-wave.r-18,wave.y-wave.r-18,2*wave.r+36,2*wave.r+36);
+            w.radius = 3 + w.range * t * (1.42 - .42 * t);
+            w.power = (1 - smooth((t - .12) / .88)) * (1 - .38 * t);
+            w.spacing = 12 + 37 * Math.sqrt(t);
+            w.phase = (w.x + w.y) * .013 + t * 5.2;
+            w.swell = Math.min(7, w.radius * .019);
         }
     }
-    function push(p, source, radius, strength, front=0) {
-        const dx = p.x-source.x, dy = p.y-source.y;
-        const distance = Math.hypot(dx,dy);
-        const offset = Math.abs(distance-front);
-        if (offset >= radius) return;
-        const force = strength * (1-offset/radius)**2;
-        p.vx += force * (distance ? dx/distance : 1);
-        p.vy += force * (distance ? dy/distance : 0);
+
+    // A little variation in surface speed breaks up the reflected crest.
+    // Both the visible rim and displaced particles use the same wavefront.
+    function swell(w, angle, trail) {
+        const phase = w.phase - trail * .62;
+        return w.swell * (.70 * Math.sin(4*angle + phase)
+            + .35 * Math.sin(7*angle - phase) + .16 * Math.cos(13*angle + phase));
+    }
+
+    // The pointer follows a swept segment so a fast pass can't jump over the stars.
+    // Use the closed-form damped spring to avoid a different feel on 30/60/120 Hz screens.
+    function move(p, dt) {
+        const a = fieldTime * (.20 + p.depth * .16) + p.phase;
+        const x = p.homeX + Math.cos(a) * (18 + 24 * p.depth) + 10 * Math.sin(a * 1.73);
+        const y = p.homeY + Math.sin(a * .83 + p.phase) * (14 + 23 * p.depth);
+        let tx = 0, ty = 0, heat = 0;
+        if (pointer) {
+            const u = previous || pointer;
+            const sx = pointer.x - u.x, sy = pointer.y - u.y;
+            const t = clamp(((x-u.x)*sx + (y-u.y)*sy) / (sx*sx + sy*sy || 1), 0, 1);
+            const dx = x - (u.x + sx*t), dy = y - (u.y + sy*t);
+            const d = Math.sqrt(dx*dx + dy*dy);
+            if (d < reach) {
+                const push = .68 * reach * (1 - d / reach) ** 1.28;
+                // Keep a star on its current side while the cursor passes its home position.
+                const nx = dx + p.dx * .48, ny = dy + p.dy * .48;
+                const len = Math.hypot(nx,ny);
+                tx = push * (len > .01 ? nx / len : Math.cos(p.phase));
+                ty = push * (len > .01 ? ny / len : Math.sin(p.phase));
+                heat = push / reach;
+            }
+        }
+        const k = heat ? 31 : 8.5, decay = Math.exp(-k * dt);
+        const ax = p.vx + k * (p.dx - tx), ay = p.vy + k * (p.dy - ty);
+        p.dx = tx + (p.dx - tx + ax * dt) * decay;
+        p.dy = ty + (p.dy - ty + ay * dt) * decay;
+        p.vx = (p.vx - k * ax * dt) * decay;
+        p.vy = (p.vy - k * ay * dt) * decay;
+
+        // Sample a travelling crest at the star's undisturbed position. The leading
+        // edge carries it outward, followed by a much longer, softer return current.
+        let wx = 0, wy = 0;
+        for (const w of waves) {
+            const dx = x + p.dx - w.x, dy = y + p.dy - w.y;
+            const d = Math.sqrt(dx*dx + dy*dy);
+            const delta = w.radius - d;
+            if (delta < -.46 * w.lift - w.swell*1.3 || delta > 4.8 * w.lift + w.swell*1.3) continue;
+            const s = (delta + swell(w, Math.atan2(dy,dx), 0)) / w.lift;
+            const crest = smooth((s + .46)/1.44) * (1 - smooth((s - 1)/3.8));
+            const energy = w.power * crest * smooth(w.radius / 54);
+            const push = w.lift * energy * (.85 + .25 * p.depth);
+            wx += push * (d > .01 ? dx/d : Math.cos(p.phase));
+            wy += push * (d > .01 ? dy/d : Math.sin(p.phase));
+            heat += energy;
+        }
+        // Overlapping impacts add together without throwing particles off the screen.
+        const limit = Math.min(1, reach / (Math.sqrt(wx*wx + wy*wy) || 1));
+        p.x = x + p.dx + wx * limit;
+        p.y = y + p.dy + wy * limit;
+        p.heat = Math.min(1, heat);
+        p.light = .52 + .34 * p.depth + .095 * Math.sin(3.2 * a);
+    }
+    function water(w) {
+        const {x, y, radius:r, power, spacing} = w;
+        // A shaded trough, lit lip and two widening trailing ripples.
+        const band = Math.min(r, 1.65 * spacing);
+        const shade = ctx.createRadialGradient(x, y, r-band, x, y, r+band);
+        shade.addColorStop(0, 'rgba(255,87,121,0)');
+        shade.addColorStop(.21, 'rgba(241,87,113,.12)');
+        shade.addColorStop(.38, 'rgba(6,0,9,.42)');
+        shade.addColorStop(.49, 'rgba(255,143,156,.22)');
+        shade.addColorStop(.55, 'rgba(244,64,100,.13)');
+        shade.addColorStop(1, 'rgba(255,80,113,0)');
+        ctx.globalAlpha = power;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, tau);
+        ctx.strokeStyle = shade;
+        ctx.lineWidth = band * 2;
+        ctx.stroke();
+
+        const crest = ctx.createLinearGradient(x-r, y-r*.55, x+r, y+r*.55);
+        crest.addColorStop(0, '#ffb990');
+        crest.addColorStop(.18, '#ffe4c5');
+        crest.addColorStop(.37, '#cc4164');
+        crest.addColorStop(.66, '#ff8b99');
+        crest.addColorStop(.86, '#fff0d9');
+        crest.addColorStop(1, '#e74266');
+        ctx.strokeStyle = crest;
+        const segments = clamp(Math.ceil(tau * r / 9), 72, 196);
+        for (let i=0; i<3; i++) {
+            const radius = r - spacing * i * (1 - .09*i);
+            if (radius <= 0) break;
+            ctx.globalAlpha = power * (.76 / (1 + 1.25*i)) * smooth(radius/22);
+            ctx.beginPath();
+            for (let step=0; step<segments; step++) {
+                const angle = step * tau / segments;
+                const rim = radius + swell(w, angle, i) * smooth(radius/55);
+                ctx.lineTo(x + rim * Math.cos(angle), y + rim * Math.sin(angle));
+            }
+            ctx.closePath();
+            ctx.lineWidth = 1.65 - .36*i;
+            ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    function paint(time, dt) {
+        fieldTime += dt;
+        ctx.clearRect(0,0,width,height);
+        advanceWaves(time);
+        for (const w of waves) water(w);
+        for (const p of particles) move(p, dt);
+        previous = pointer;
+        ctx.lineWidth = .85;
+        ctx.strokeStyle = '#ffcbad';
+        for (let i=0; i<particles.length; i++) {
+            const p = particles[i];
+            for (let j=i+1; j<particles.length; j++) {
+                const b = particles[j], dx = b.x-p.x, dy = b.y-p.y;
+                const d2 = dx*dx + dy*dy;
+                if (d2 >= link*link) continue;
+                ctx.globalAlpha = (.31 + .12 * (p.heat+b.heat)) * (1-Math.sqrt(d2)/link);
+                ctx.beginPath();
+                ctx.moveTo(p.x,p.y);
+                ctx.lineTo(b.x,b.y);
+                ctx.stroke();
+            }
+        }
+        for (const p of particles) {
+            const r = .95 + 1.5 * p.depth + p.heat * 1.05;
+            const size = r * (5.5 + 2 * p.heat);
+            ctx.globalAlpha = Math.min(1, p.light + .65 * p.heat);
+            ctx.drawImage(halos[p.color], p.x-size,p.y-size,2*size,2*size);
+            ctx.fillStyle = p.heat > .55 ? '#fff1db' : colors[p.color];
+            ctx.beginPath();
+            ctx.arc(p.x,p.y,r,0,tau);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
     }
     function draw(time) {
         frame = requestAnimationFrame(draw);
-        if (time-last < 14) return;
-        const dt = Math.min(2.2,(time-last)/16.67);
-        last=time;
-        ctx.clearRect(0,0,width,height);
-        spread(time);
-        for (const p of particles) {
-            p.baseX += dt*p.driftX;
-            p.baseY += dt*p.driftY;
-            if (p.baseX < 0 || p.baseX > width) p.driftX *= -1;
-            if (p.baseY < 0 || p.baseY > height) p.driftY *= -1;
-            if (pointer) push(p,pointer,Math.min(170,width*.33),3.35*dt);
-            for (const wave of waves) push(p,wave,52,2.4*wave.fade*dt,wave.r);
-            const damping = .88**dt;
-            p.vx = (p.vx + (p.baseX-p.x)*.011*dt)*damping;
-            p.vy = (p.vy + (p.baseY-p.y)*.011*dt)*damping;
-            p.x += p.vx*dt;
-            p.y += p.vy*dt;
-        }
-        for (let i=0; i<particles.length; i++) {
-            const p=particles[i];
-            for (let j=i+1; j<particles.length; j++) {
-                const b=particles[j], dx=b.x-p.x, dy=b.y-p.y;
-                if (Math.abs(dx)>126 || Math.abs(dy)>126) continue;
-                const d = Math.sqrt(dx*dx+dy*dy);
-                if (d>=126) continue;
-                ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(b.x,b.y);
-                ctx.strokeStyle='rgba(235,214,185,'+(1-d/126)*.36+')';
-                ctx.lineWidth=.85; ctx.stroke();
+        const elapsed = time - last;
+        // Leave the GPU idle behind the welcome screen. Reserve higher refresh rates for interaction.
+        if (overlay && !overlay.hidden && overlay.isConnected && !overlay.classList.contains('dismissed')) return;
+        const active = waves.length || (pointer && pointer !== previous);
+        if (elapsed < (active ? 1000/124 : 1000/65)) return;
+        // Step down only the canvas resolution after sustained frame drops on dense screens.
+        if (canvas.width > width * 1.26) {
+            slowTime = elapsed > 31 && elapsed < 180 ? slowTime + elapsed : Math.max(0, slowTime - 2*elapsed);
+            if (slowTime > 1050) {
+                pixelLimit = Math.max(1.25, canvas.width / width * .78);
+                slowTime = 0;
+                fitCanvas();
             }
-            ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,tau);
-            ctx.shadowColor=ctx.fillStyle=p.color;
-            ctx.shadowBlur=7; ctx.fill(); ctx.shadowBlur=0;
         }
+        last = time;
+        paint(time, Math.min(.25, elapsed / 1000));
+    }
+    function clearPointer() {
+        pointer = previous = tap = null;
     }
     function play() {
         cancelAnimationFrame(frame);
+        clearPointer();
+        waves.length = 0;
+        if (document.hidden) return;
         if (reduced.matches) {
-            ctx.clearRect(0,0,width,height);
-            waves.length=0;
-        } else if (!document.hidden) {
-            last=performance.now();
-            frame=requestAnimationFrame(draw);
+            for (const p of particles) p.dx = p.dy = p.vx = p.vy = 0;
+            paint(0,0);
+        } else {
+            last = performance.now() - 17;
+            frame = requestAnimationFrame(draw);
         }
     }
-    function point(e) {
-        const rect=canvas.getBoundingClientRect();
-        return {x:e.clientX-rect.left,y:e.clientY-rect.top};
-    }
+
+    // The canvas is fixed to the viewport. Observe gestures in capture phase without
+    // intercepting links, carousel swipes, selection, taps on controls or scrolling.
+    const passive = {capture:true, passive:true};
+    window.addEventListener('pointermove', e => {
+        if (reduced.matches || !e.isPrimary) return;
+        if (tap && Math.hypot(e.clientX-tap.x, e.clientY-tap.y) > 12) tap = null;
+        pointer = {x:e.clientX, y:e.clientY};
+    }, passive);
+    window.addEventListener('pointerdown', e => {
+        if (reduced.matches || e.button !== 0) return;
+        if (!e.isPrimary) { clearPointer(); return; }
+        if (e.pointerType === 'touch') {
+            tap = {x:e.clientX, y:e.clientY, id:e.pointerId};
+        } else {
+            pointer = {x:e.clientX, y:e.clientY};
+            ripple(e.clientX,e.clientY);
+        }
+    }, passive);
+    window.addEventListener('pointerup', e => {
+        if (tap && tap.id === e.pointerId && Math.hypot(e.clientX-tap.x,e.clientY-tap.y) <= 12) {
+            ripple(tap.x,tap.y);
+        }
+        if (e.pointerType !== 'mouse') clearPointer();
+    }, passive);
+    window.addEventListener('pointercancel',clearPointer,passive);
+    document.documentElement.addEventListener('pointerleave',clearPointer);
+    window.addEventListener('blur',clearPointer);
     window.addEventListener('resize',resize,{passive:true});
-    root.addEventListener('pointermove',e => { if (!reduced.matches) pointer=point(e); },{passive:true});
-    root.addEventListener('pointerleave',()=>{pointer=null;});
-    window.addEventListener('blur',()=>{pointer=null;});
-    window.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')pointer=null;});
-    window.addEventListener('pointercancel',()=>{pointer=null;});
     document.addEventListener('visibilitychange',play);
     reduced.addEventListener?.('change',play);
-    root.addEventListener('pointerdown', e => {
-        if (e.button!==0 || reduced.matches || e.target.closest('button,a,input,details,.slide-card,#ios-welcome-screen')) return;
-        if (waves.length>=5) waves.shift();
-        waves.push({...point(e),start:performance.now(),range:Math.min(720,.79*Math.max(width,height))});
-    },{passive:true});
-    resize(); play();
+    resize();
+    play();
 })();
