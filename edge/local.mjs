@@ -66,7 +66,7 @@ async function serve(){
     const {sql,params}=await makeOwner(password,PEPPER)
     DB.prepare(sql).bind(...params).run()
   }
-  const env={DB,ASSETS,PEPPER,PUBLIC_SITE:'https://mohammadrk-en.mohammadrezakhaki82.workers.dev'}
+  const env={DB,ASSETS,PEPPER,PUBLIC_SITE:'https://en.mohammadrk.ir'}
   env.localCheck=()=>true // isolated developer preview only
   const name=process.env.CODESPACE_NAME, domain=process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN
   const forwarded=name && domain && /^[a-z0-9-]+$/.test(name) && /^[a-z0-9.-]+$/.test(domain)
